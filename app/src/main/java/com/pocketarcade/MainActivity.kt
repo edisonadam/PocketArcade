@@ -29,12 +29,14 @@ private class ArcadeView(activity: Activity) : View(activity) {
     private val gray = 0xFF777777.toInt()
     private val pale = 0xFFE7E7E7.toInt()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val prefs = activity.getSharedPreferences("pocket_arcade", Activity.MODE_PRIVATE)
     private var tab = "HOME"
     private var game = ""
     private var lastFrame = 0L
     private var lastStep = 0L
     private var score = 0
-    private var best = 0
+    private var best = prefs.getInt("best", 0)
+    private var reactionBest = 0
     private var message = ""
     private var gameOver = false
 
@@ -50,6 +52,9 @@ private class ArcadeView(activity: Activity) : View(activity) {
     private var pongVx = 0.27f
     private var pongVy = 0.21f
     private var paddleY = 0.5f
+    private var cpuPaddleY = 0.5f
+    private val partyPrompts = listOf("Act like a robot.", "Name five fruits in 10 seconds.", "Hum a song for the group.", "Do your best animal impression.", "Name three countries starting with A.", "Speak like a sports commentator.", "Invent a new superhero name.", "Describe a movie without saying its title.")
+    private var partyPrompt = partyPrompts.random()
     private var reactionState = 0 // 0 ready, 1 waiting, 2 go
     private var reactionAt = 0L
     private var reactionDelay = 0L
@@ -85,11 +90,19 @@ private class ArcadeView(activity: Activity) : View(activity) {
         p.style = Paint.Style.FILL; p.color = if (filled) paper else ink; p.textSize = 14f; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
         val tw = p.measureText(label); c.drawText(label, (l+r-tw)/2f, (t+b)/2f+5f, p)
     }
+    private fun engineFor(name: String): String = when (name) {
+        "Reaction Remix" -> "Reaction Test"
+        "Memory Remix" -> "Memory Match"
+        "Snake Remix" -> "Snake"
+        else -> name
+    }
+    private fun recordBest(value: Int) { if (value > best) { best = value; prefs.edit().putInt("best", best).apply() } }
     private fun startGame(name: String) {
         game = name; score = 0; gameOver = false; message = ""; lastStep = SystemClock.uptimeMillis()
-        when (name) {
+        when (engineFor(name)) {
             "Snake" -> { snake.clear(); snake.add(Pair(7, 9)); snake.add(Pair(6, 9)); snake.add(Pair(5, 9)); direction = Pair(1,0); nextDirection = direction; food = Pair(11,7) }
-            "Pong" -> { pongX=.5f; pongY=.5f; pongVx=.26f; pongVy=.2f; paddleY=.5f }
+            "Pong" -> { pongX=.5f; pongY=.5f; pongVx=.26f; pongVy=.2f; paddleY=.5f; cpuPaddleY=.5f }
+            "Party Prompt" -> { partyPrompt=partyPrompts.random() }
             "Reaction Test" -> { reactionState=0; reactionResult=""; reactionAt=0L }
             "Memory Match" -> { memoryValues.clear(); memoryValues.addAll((0..7).flatMap { listOf(it,it) }.shuffled()); memoryOpen.clear(); memoryMatched.clear(); memoryLockUntil=0L }
             "2048" -> { grid.fill(0); tileScore=0; spawnTile(); spawnTile() }
@@ -205,13 +218,14 @@ private class ArcadeView(activity: Activity) : View(activity) {
     private fun drawGame(c:Canvas,w:Float,h:Float) {
         text(c,"‹  BACK",22f,42f,12f,ink,true)
         text(c,game.uppercase(),22f,91f,27f,ink,true)
-        when(game) {
+        when(engineFor(game)) {
             "Snake" -> drawSnake(c,w,h)
             "Pong" -> drawPong(c,w,h)
             "Reaction Test" -> drawReaction(c,w,h)
             "Memory Match" -> drawMemory(c,w,h)
             "2048" -> draw2048(c,w,h)
             "Tic-Tac-Toe" -> drawTicTacToe(c,w,h)
+            "Party Prompt" -> drawPartyPrompt(c,w,h)
             else -> { text(c,"TEMPLATE GAME",22f,150f,14f,gray); button(c,"PLAY",22f,180f,w-22f,230f) }
         }
     }
@@ -237,7 +251,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
             if(nx !in 0 until snakeCols || ny !in 0 until snakeRows || snake.contains(Pair(nx,ny))) gameOver=true
             else {
                 snake.add(0,Pair(nx,ny))
-                if(Pair(nx,ny)==food) { score++; best=max(best,score); do { food=Pair(Random.nextInt(snakeCols),Random.nextInt(snakeRows)) } while(snake.contains(food)) }
+                if(Pair(nx,ny)==food) { score++; recordBest(score); do { food=Pair(Random.nextInt(snakeCols),Random.nextInt(snakeRows)) } while(snake.contains(food)) }
                 else snake.removeAt(snake.lastIndex)
             }
         }
@@ -247,7 +261,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
         rect(c,left,top,right,bottom,ink,12f)
         for(i in 0..9) line(c,w/2,top+i*(bottom-top)/10f,w/2,top+i*(bottom-top)/10f,0xFF777777.toInt(),2f)
         rect(c,left+10f,paddleY*(bottom-top)+top-28f,left+18f,paddleY*(bottom-top)+top+28f,paper,4f)
-        rect(c,right-18f,pongY*(bottom-top)+top-26f,right-10f,pongY*(bottom-top)+top+26f,paper,4f)
+        rect(c,right-18f,cpuPaddleY*(bottom-top)+top-28f,right-10f,cpuPaddleY*(bottom-top)+top+28f,paper,4f)
         p.color=paper; c.drawCircle(left+pongX*(right-left),top+pongY*(bottom-top),7f,p)
         text(c,"YOU  "+score,28f,bottom+28f,12f,paper,true)
         text(c,"CPU",right-48f,bottom+28f,12f,paper,true)
@@ -255,11 +269,16 @@ private class ArcadeView(activity: Activity) : View(activity) {
         if(!gameOver) {
             pongX+=pongVx/60f; pongY+=pongVy/60f
             if(pongY<.04f || pongY>.96f) pongVy=-pongVy
-            if(pongX<.055f && abs(pongY-paddleY)<.16f) { pongVx=abs(pongVx); pongVy+=(pongY-paddleY)*.12f }
-            if(pongX>.945f && abs(pongY-(pongY.coerceIn(.12f,.88f)))<.2f) pongVx=-abs(pongVx)
-            if(pongX<0f) { gameOver=true; message="CPU scores. Tap to replay." }
-            if(pongX>1f) { score++; best=max(best,score); pongX=.5f; pongY=.5f; pongVx=-.27f }
-            paddleY+=(pongY-paddleY.coerceIn(pongY-.18f,pongY+.18f))*.025f
+            if(pongX<.055f && pongVx<0f) {
+                if(abs(pongY-paddleY)<.16f) { pongVx=abs(pongVx); pongVy+=(pongY-paddleY)*.12f }
+                else { gameOver=true; message="You missed. Tap to replay." }
+            }
+            if(pongX>.945f && pongVx>0f) {
+                if(abs(pongY-cpuPaddleY)<.16f) pongVx=-abs(pongVx)
+                else { score++; recordBest(score); pongX=.5f; pongY=.5f; pongVx=-.27f }
+            }
+            cpuPaddleY=(cpuPaddleY+(pongY-cpuPaddleY).coerceIn(-.012f,.012f)).coerceIn(.12f,.88f)
+            paddleY=paddleY.coerceIn(.12f,.88f)
         } else { text(c,message,40f,(top+bottom)/2f,15f,paper,true); button(c,"PLAY AGAIN",w/2-85f,bottom+38f,w/2+85f,bottom+82f) }
     }
     private fun drawReaction(c:Canvas,w:Float,h:Float) {
@@ -274,7 +293,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
         val sub=when(reactionState) { 1->"Don't tap too early"; 2->""; else->"Tap the panel to start" }
         p.color=0xFFCCCCCC.toInt(); p.textSize=12f; c.drawText(sub,(w-p.measureText(sub))/2f,(top+bottom)/2f+30f,p)
         text(c,reactionResult,24f,bottom+37f,14f,ink,true)
-        if(reactionState==0) text(c,"Best: "+best+" ms",24f,bottom+65f,11f,gray)
+        if(reactionState==0 && reactionBest>0) text(c,"Best: "+reactionBest+" ms",24f,bottom+65f,11f,gray)
     }
     private fun drawMemory(c:Canvas,w:Float,h:Float) {
         val gap=8f; val size=(w-44f-gap*3)/4f; val left=22f; val top=145f
@@ -305,6 +324,15 @@ private class ArcadeView(activity: Activity) : View(activity) {
         text(c,"SWIPE TO MERGE · REACH 2048",24f,top+4*(size+gap)+59f,10f,gray,true)
         if(gameOver) button(c,"NO MOVES · TAP TO RESTART",22f,h-80f,w-22f,h-30f)
     }
+    private fun drawPartyPrompt(c:Canvas,w:Float,h:Float) {
+        rect(c,22f,145f,w-22f,h-135f,ink,14f)
+        text(c,"PLAYER PROMPT",42f,190f,10f,0xFFBBBBBB.toInt(),true)
+        val words=partyPrompt.split(" "); var row=""; var y=260f
+        for(word in words) { val next=if(row.isEmpty()) word else row+" "+word; p.textSize=22f; if(p.measureText(next)>w-100f) { text(c,row,42f,y,22f,paper,true); y+=34f; row=word } else row=next }
+        text(c,row,42f,y,22f,paper,true)
+        text(c,"Pass the phone after reading.",42f,y+55f,11f,0xFFBBBBBB.toInt())
+        button(c,"NEXT PLAYER",42f,h-205f,w-42f,h-155f,false)
+    }
     private fun drawTicTacToe(c:Canvas,w:Float,h:Float) {
         val size=min((w-80f)/3f,100f); val left=(w-size*3)/2f; val top=160f
         for(i in 1..2) { line(c,left+i*size,top,left+i*size,top+3*size,ink,3f); line(c,left,top+i*size,left+3*size,top+i*size,ink,3f) }
@@ -329,11 +357,11 @@ private class ArcadeView(activity: Activity) : View(activity) {
                 "HOME" -> { if(y in 285f..530f) startGame(if(y<360f) "Snake" else if(y<440f) "2048" else "Reaction Test") }
                 "GAMES" -> { if(y>=151f) { val col=if(x>w/2) 1 else 0; val row=((y-151f)/105f).toInt().coerceIn(0,2); val idx=row*2+col; if(idx<games.size) startGame(games[idx]) } }
                 "IRL" -> { if(y in 300f..370f) { message=""; startGame("Party Prompt") } }
-                "CREATE" -> { if(y>=199f) { val idx=((y-199f)/75f).toInt().coerceIn(0,2); customGame=listOf("Reaction Remix","Memory Remix","Snake Remix")[idx]; startGame(if(idx==0) "Reaction Test" else if(idx==1) "Memory Match" else "Snake") } }
+                "CREATE" -> { if(y>=199f) { val idx=((y-199f)/75f).toInt().coerceIn(0,2); customGame=listOf("Reaction Remix","Memory Remix","Snake Remix")[idx]; startGame(customGame) } }
             }
         } else {
             if(y<57f && x<115f) { game=""; invalidate(); return true }
-            when(game) {
+            when(engineFor(game)) {
                 "Snake" -> {
                     if(gameOver) startGame("Snake")
                     else if(y>h-155f) {
@@ -347,11 +375,12 @@ private class ArcadeView(activity: Activity) : View(activity) {
                     when(reactionState) {
                         0 -> { reactionResult=""; reactionState=1; reactionAt=SystemClock.uptimeMillis()+Random.nextLong(1200L,3500L) }
                         1 -> { reactionResult="Too early. Try again."; reactionState=0 }
-                        2 -> { val ms=(SystemClock.uptimeMillis()-reactionAt).toInt(); reactionResult="Your time: "+ms+" ms"; best=if(best==0) ms else min(best,ms); reactionState=0 }
+                        2 -> { val ms=(SystemClock.uptimeMillis()-reactionAt).toInt(); reactionResult="Your time: "+ms+" ms"; reactionBest=if(reactionBest==0) ms else min(reactionBest,ms); reactionState=0 }
                     }
                 }
                 "Memory Match" -> {
                     val size=(w-68f)/4f; val col=((x-22f)/(size+8f)).toInt(); val row=((y-145f)/(size+8f)).toInt(); val idx=row*4+col
+                    if(memoryOpen.size==2 && SystemClock.uptimeMillis()>memoryLockUntil) memoryOpen.clear()
                     if(col in 0..3 && row in 0..3 && idx !in memoryMatched && idx !in memoryOpen && SystemClock.uptimeMillis()>memoryLockUntil) {
                         memoryOpen.add(idx)
                         if(memoryOpen.size==2) {
@@ -370,7 +399,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
                         if(col in 0..2 && row in 0..2 && idx in 0..8 && xo[idx]==0) { xo[idx]=turn; val win=winLine(); xoWinner=if(win!=0) win else if(xo.all { it!=0 }) 3 else 0; turn=3-turn }
                     }
                 }
-                "Party Prompt" -> { game=""; tab="IRL" }
+                "Party Prompt" -> { partyPrompt=partyPrompts.random() }
             }
         }
         invalidate(); return true
