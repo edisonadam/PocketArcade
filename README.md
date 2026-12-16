@@ -23,3 +23,6 @@ Every push to `main` runs the Android debug build. When the workflow succeeds, d
 5. Build the template-based game creator.
 
 This is a starter prototype, not the finished Pocket Arcade catalogue.
+
+## Build configuration
+The Android module compiles both Java and Kotlin bytecode for JVM 17 to keep toolchain targets consistent.
