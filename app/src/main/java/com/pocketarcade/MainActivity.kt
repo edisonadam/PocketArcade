@@ -189,7 +189,10 @@ private fun ReactionTest() {
     LaunchedEffect(state) {
         if (state == "WAITING") {
             delay(Random.nextLong(1500L, 4500L))
-            if (state == "WAITING") state = "GO"
+            if (state == "WAITING") {
+                startedAt = System.currentTimeMillis()
+                state = "GO"
+            }
         }
     }
 
@@ -220,7 +223,6 @@ private fun ReactionTest() {
                         state = "READY"
                     }
                 }
-                if (state == "GO") startedAt = System.currentTimeMillis()
             },
             colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Paper)
         ) {
