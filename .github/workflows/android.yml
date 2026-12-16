@@ -36,7 +36,7 @@ jobs:
         run: gradle --no-daemon assembleRelease
       - name: Report APK size
         run: du -h app/build/outputs/apk/release/*.apk
-      - name: Upload optimized APK
+      - name: Enforce under-10-MB APK target\n        run: |\n          apk=$(find app/build/outputs/apk/release -name "*.apk" -print -quit)\n          size=$(stat -c%s "$apk")\n          echo "APK bytes: $size"\n          test "$size" -lt 10485760\n      - name: Upload optimized APK
         uses: actions/upload-artifact@v4
         with:
           name: PocketArcade-optimized-apk
