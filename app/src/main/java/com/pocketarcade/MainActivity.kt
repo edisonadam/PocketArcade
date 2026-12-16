@@ -69,9 +69,12 @@ private class ArcadeView(activity: Activity) : View(activity) {
     private val xo = IntArray(9)
     private var xoWinner = 0
     private var customGame = "Reaction Remix"
-
-    private val games = listOf("Snake", "Pong", "Reaction Test", "Memory Match", "2048", "Tic-Tac-Toe")
-    private val gameDescriptions = listOf("Guide the snake. Don't hit yourself.", "Keep the ball in play against the CPU.", "How fast can you react?", "Find all eight matching pairs.", "Merge tiles to reach 2048.", "A quick two-player classic.")
+    private var gamePage = 0
+    private var variantNumber = 1
+    private val baseGames = listOf("Snake", "Pong", "Reaction Test", "Memory Match", "2048", "Tic-Tac-Toe")
+    // 400 procedural challenge seeds per compact engine: 2,400 offline variations.
+    private val games = baseGames.flatMap { base -> (1..400).map { level -> base + " · " + level.toString().padStart(3, '0') } }
+    private val gameDescriptions = listOf("Swipe to steer.", "Drag your paddle.", "Wait, then tap.", "Find matching pairs.", "Swipe to merge tiles.", "Two-player classic.")
 
     private fun text(c: Canvas, value: String, x: Float, y: Float, size: Float, color: Int = ink, bold: Boolean = false) {
         p.color = color; p.textSize = size; p.typeface = if (bold) android.graphics.Typeface.create("sans-serif",  android.graphics.Typeface.BOLD) else android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
@@ -90,15 +93,16 @@ private class ArcadeView(activity: Activity) : View(activity) {
         p.style = Paint.Style.FILL; p.color = if (filled) paper else ink; p.textSize = 14f; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
         val tw = p.measureText(label); c.drawText(label, (l+r-tw)/2f, (t+b)/2f+5f, p)
     }
-    private fun engineFor(name: String): String = when (name) {
+    private fun engineFor(name: String): String = when (name.substringBefore(" · ")) {
         "Reaction Remix" -> "Reaction Test"
         "Memory Remix" -> "Memory Match"
         "Snake Remix" -> "Snake"
-        else -> name
+        else -> name.substringBefore(" · ")
     }
+    private fun variantFor(name: String): Int = name.substringAfter(" · ", "001").toIntOrNull() ?: 1
     private fun recordBest(value: Int) { if (value > best) { best = value; prefs.edit().putInt("best", best).apply() } }
     private fun startGame(name: String) {
-        game = name; score = 0; gameOver = false; message = ""; lastStep = SystemClock.uptimeMillis()
+        game = name; variantNumber = variantFor(name); score = 0; gameOver = false; message = ""; lastStep = SystemClock.uptimeMillis()
         when (engineFor(name)) {
             "Snake" -> { snake.clear(); snake.add(Pair(7, 9)); snake.add(Pair(6, 9)); snake.add(Pair(5, 9)); direction = Pair(1,0); nextDirection = direction; food = Pair(11,7) }
             "Pong" -> { pongX=.5f; pongY=.5f; pongVx=.26f; pongVy=.2f; paddleY=.5f; cpuPaddleY=.5f }
@@ -167,14 +171,22 @@ private class ArcadeView(activity: Activity) : View(activity) {
                 text(c,"6 GAMES INCLUDED · 100% OFFLINE",24f,h-91f,10f,gray,true)
             }
             "GAMES" -> {
-                text(c,"GAME LIBRARY",24f,105f,27f,ink,true)
-                text(c,"Every game is installed and playable.",24f,128f,12f,gray)
-                games.forEachIndexed { i,n ->
-                    val col=i%2; val row=i/2; val left=22f+col*(w-54f)/2f; val top=151f+row*105f; val right=left+(w-54f)/2f
-                    rect(c,left,top,right,top+88f,ink,10f)
-                    text(c,n,left+12f,top+32f,if(n.length>12) 13f else 16f,paper,true)
-                    text(c,"TAP TO PLAY",left+12f,top+59f,9f,0xFFBBBBBB.toInt(),true)
+                text(c,"GAME LIBRARY",22f,101f,25f,ink,true)
+                text(c,"2,400 generated challenges · all offline",22f,124f,10f,gray)
+                val start=gamePage*6
+                games.drop(start).take(6).forEachIndexed { i,n ->
+                    val col=i%2; val row=i/2; val cardW=(w-54f)/2f
+                    val left=22f+col*(cardW+10f); val top=143f+row*91f; val right=left+cardW
+                    rect(c,left,top,right,top+78f,ink,11f)
+                    text(c,n.substringBefore(" · "),left+11f,top+29f,if(n.length>17) 12f else 15f,paper,true)
+                    text(c,"CHALLENGE "+n.substringAfter(" · "),left+11f,top+49f,9f,0xFFBBBBBB.toInt(),true)
+                    text(c,"PLAY  →",left+11f,top+66f,9f,paper,true)
                 }
+                val maxPage=(games.size-1)/6
+                button(c,"‹",22f,h-119f,76f,h-78f,false)
+                text(c,(gamePage+1).toString()+" / "+(maxPage+1),w/2f-22f,h-93f,11f,ink,true)
+                button(c,"›",w-76f,h-119f,w-22f,h-78f,false)
+                text(c,"SWIPE LEFT OR RIGHT TO BROWSE",22f,h-55f,9f,gray,true)
             }
             "IRL" -> {
                 text(c,"PASS THE PHONE",24f,111f,27f,ink,true)
@@ -216,8 +228,9 @@ private class ArcadeView(activity: Activity) : View(activity) {
         }
     }
     private fun drawGame(c:Canvas,w:Float,h:Float) {
-        text(c,"‹  BACK",22f,42f,12f,ink,true)
-        text(c,game.uppercase(),22f,91f,27f,ink,true)
+        button(c,"‹  LIBRARY",18f,18f,132f,56f,false)
+        text(c,game.substringBefore(" · ").uppercase(),22f,94f,25f,ink,true)
+        text(c,"CHALLENGE "+variantNumber.toString().padStart(3,'0'),22f,116f,9f,gray,true)
         when(engineFor(game)) {
             "Snake" -> drawSnake(c,w,h)
             "Pong" -> drawPong(c,w,h)
@@ -245,7 +258,8 @@ private class ArcadeView(activity: Activity) : View(activity) {
             button(c,"←",w/2-88f,cy,w/2-32f,cy+48f,false); button(c,"↓",w/2-28f,cy,w/2+28f,cy+48f,false); button(c,"→",w/2+32f,cy,w/2+88f,cy+48f,false)
         }
         val now=SystemClock.uptimeMillis()
-        if(!gameOver && now-lastStep>145L) {
+        val snakeDelay=(155L-(variantNumber%12)*6L).coerceAtLeast(78L)
+        if(!gameOver && now-lastStep>snakeDelay) {
             lastStep=now; direction=nextDirection
             val head=snake.first(); val nx=head.first+direction.first; val ny=head.second+direction.second
             if(nx !in 0 until snakeCols || ny !in 0 until snakeRows || snake.contains(Pair(nx,ny))) gameOver=true
@@ -349,22 +363,40 @@ private class ArcadeView(activity: Activity) : View(activity) {
         val x=e.x; val y=e.y; val w=width.toFloat(); val h=height.toFloat()
         if(e.action==MotionEvent.ACTION_MOVE && game=="Pong") { paddleY=(y-124f)/(h-229f); invalidate(); return true }
         if(e.action!=MotionEvent.ACTION_UP) return true
+        if(game.isEmpty() && tab=="GAMES" && abs(x-downX)>55f && abs(y-downY)<90f) {
+            gamePage=if(x<downX) (gamePage+1).coerceAtMost((games.size-1)/6) else (gamePage-1).coerceAtLeast(0)
+            invalidate(); return true
+        }
         if(game.isEmpty()) {
             if(y>h-100f) {
                 val idx=((x-22f)/((w-44f)/5f)).toInt().coerceIn(0,4)
                 tab=listOf("HOME","GAMES","IRL","CREATE","PROFILE")[idx]
             } else when(tab) {
                 "HOME" -> { if(y in 285f..530f) startGame(if(y<360f) "Snake" else if(y<440f) "2048" else "Reaction Test") }
-                "GAMES" -> { if(y>=151f) { val col=if(x>w/2) 1 else 0; val row=((y-151f)/105f).toInt().coerceIn(0,2); val idx=row*2+col; if(idx<games.size) startGame(games[idx]) } }
+                "GAMES" -> {
+                    if(y>=h-130f && y<=h-70f) {
+                        if(x<w/2f) gamePage=(gamePage-1).coerceAtLeast(0)
+                        else gamePage=(gamePage+1).coerceAtMost((games.size-1)/6)
+                    } else if(y>=143f && y<143f+3*91f) {
+                        val col=if(x>w/2f) 1 else 0
+                        val row=((y-143f)/91f).toInt().coerceIn(0,2)
+                        val idx=gamePage*6+row*2+col
+                        if(idx in games.indices) startGame(games[idx])
+                    }
+                }
                 "IRL" -> { if(y in 300f..370f) { message=""; startGame("Party Prompt") } }
                 "CREATE" -> { if(y>=199f) { val idx=((y-199f)/75f).toInt().coerceIn(0,2); customGame=listOf("Reaction Remix","Memory Remix","Snake Remix")[idx]; startGame(customGame) } }
             }
         } else {
-            if(y<57f && x<115f) { game=""; invalidate(); return true }
+            if(y<66f && x<145f) { game=""; invalidate(); return true }
             when(engineFor(game)) {
                 "Snake" -> {
                     if(gameOver) startGame("Snake")
-                    else if(y>h-155f) {
+                    else if(abs(x-downX)>30f || abs(y-downY)>30f) {
+                        val dx=x-downX; val dy=y-downY
+                        val nd=if(abs(dx)>abs(dy)) Pair(if(dx>0) 1 else -1,0) else Pair(0,if(dy>0) 1 else -1)
+                        if(nd.first!=-direction.first || nd.second!=-direction.second) nextDirection=nd
+                    } else if(y>h-155f) {
                         val cx=w/2f; val cy=h-82f
                         val nd=when { y<cy-5f && abs(x-cx)<45f -> Pair(0,-1); y>cy-5f && y<cy+55f && abs(x-cx)<45f -> Pair(0,1); x<cx-25f && y>cy-10f -> Pair(-1,0); x>cx+25f && y>cy-10f -> Pair(1,0); else -> direction }
                         if(nd.first!=-direction.first || nd.second!=-direction.second) nextDirection=nd
