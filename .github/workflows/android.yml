@@ -41,7 +41,8 @@ jobs:
           apk=$(find app/build/outputs/apk/release -name "*.apk" -print -quit)
           size=$(stat -c%s "$apk")
           echo "APK bytes: $size"
-          test "$size" -lt 10485760\n      - name: Upload optimized APK
+          test "$size" -lt 10485760
+      - name: Upload optimized APK
         uses: actions/upload-artifact@v4
         with:
           name: PocketArcade-optimized-apk
