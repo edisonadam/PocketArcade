@@ -145,9 +145,13 @@ private class ArcadeView(activity: Activity) : View(activity) {
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
+        val density=resources.displayMetrics.density
+        c.save()
+        c.scale(density,density)
         c.drawColor(paper)
-        val w=width.toFloat(); val h=height.toFloat()
+        val w=width/density; val h=height/density
         if (game.isNotEmpty()) drawGame(c,w,h) else drawHub(c,w,h)
+        c.restore()
         if (game.isNotEmpty()) postInvalidateDelayed(16)
     }
     private fun drawHub(c: Canvas,w:Float,h:Float) {
@@ -359,8 +363,9 @@ private class ArcadeView(activity: Activity) : View(activity) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if(e.action==MotionEvent.ACTION_DOWN) { downX=e.x; downY=e.y; return true }
-        val x=e.x; val y=e.y; val w=width.toFloat(); val h=height.toFloat()
+        val density=resources.displayMetrics.density
+        if(e.action==MotionEvent.ACTION_DOWN) { downX=e.x/density; downY=e.y/density; return true }
+        val x=e.x/density; val y=e.y/density; val w=width/density; val h=height/density
         if(e.action==MotionEvent.ACTION_MOVE && game=="Pong") { paddleY=(y-124f)/(h-229f); invalidate(); return true }
         if(e.action!=MotionEvent.ACTION_UP) return true
         if(game.isEmpty() && tab=="GAMES" && abs(x-downX)>55f && abs(y-downY)<90f) {
