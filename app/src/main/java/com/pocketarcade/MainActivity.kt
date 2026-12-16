@@ -317,6 +317,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if(e.action==MotionEvent.ACTION_DOWN) { downX=e.x; downY=e.y; return true }
         val x=e.x; val y=e.y; val w=width.toFloat(); val h=height.toFloat()
         if(e.action==MotionEvent.ACTION_MOVE && game=="Pong") { paddleY=(y-124f)/(h-229f); invalidate(); return true }
         if(e.action!=MotionEvent.ACTION_UP) return true
@@ -376,9 +377,4 @@ private class ArcadeView(activity: Activity) : View(activity) {
     }
     private var downX=0f
     private var downY=0f
-    override fun onTouchEventDown(x: Float, y: Float) {}
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        if(event.action==MotionEvent.ACTION_DOWN) { downX=event.x; downY=event.y }
-        return super.onTouchEvent(event)
-    }
 }
