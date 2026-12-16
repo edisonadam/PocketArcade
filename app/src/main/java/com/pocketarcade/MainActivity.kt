@@ -151,16 +151,16 @@ private class ArcadeView(activity: Activity) : View(activity) {
         if (game.isNotEmpty()) postInvalidateDelayed(16)
     }
     private fun drawHub(c: Canvas,w:Float,h:Float) {
-        text(c,"POCKET",24f,43f,13f,ink,true); text(c,"ARCADE",88f,43f,13f)
-        text(c,"OFFLINE BY DESIGN",w-150f,43f,9f,gray)
-        line(c,22f,60f,w-22f,60f)
+        text(c,"POCKET ARCADE",22f,39f,14f,ink,true)
+        text(c,"OFFLINE · INSTANT · LIGHTWEIGHT",22f,55f,8f,gray,true)
+        line(c,22f,68f,w-22f,68f)
         when(tab) {
             "HOME" -> {
-                text(c,"YOUR POCKET",24f,115f,10f,gray,true)
-                text(c,"ARCADE.",24f,158f,37f,ink,true)
-                text(c,"INFINITE PLAY.",24f,198f,32f,ink,true)
-                text(c,"Tiny games. Zero downloads. No internet needed.",24f,224f,12f,gray)
-                text(c,"PICK UP AND PLAY",24f,273f,10f,gray,true)
+                text(c,"YOUR OFFLINE PLAYGROUND",22f,112f,9f,gray,true)
+                text(c,"SMALL APP.",22f,158f,36f,ink,true)
+                text(c,"MASSIVE PLAY.",22f,198f,30f,ink,true)
+                text(c,"2,400 generated challenges. One tiny engine.",22f,224f,11f,gray)
+                text(c,"JUMP BACK IN",22f,273f,10f,gray,true)
                 val featured=listOf("Snake","2048","Reaction Test")
                 featured.forEachIndexed { i,n ->
                     val top=292f+i*76f
