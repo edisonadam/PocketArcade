@@ -1,28 +1,23 @@
 # Pocket Arcade
 
-An early native Android foundation for Pocket Arcade.
+A tiny, offline-first Android arcade built with Kotlin and the native Canvas renderer.
 
-## Current prototype
-- Strict black-and-white Jetpack Compose interface
-- Home, Games, IRL, Create, and Profile navigation
-- Offline-first app shell
-- Playable reaction-time test with randomized start delay
-- Initial catalogue tiles; Snake, Pong, and other games are not implemented yet
+## Current build
+- Strict black-and-white interface with redesigned home and paginated game library
+- Six compact game engines: Snake, Pong, Reaction Test, Memory Match, 2048 and Tic-Tac-Toe
+- 2,400 generated challenge variations (400 parameterized levels per engine)
+- Gesture-first controls: swipe to steer Snake, swipe to move 2048, drag to control Pong
+- Visible on-screen buttons remain available where they help
+- No network permission, remote assets, game downloads, account or ads
+- Shared rendering and input code keeps the APK small
 
-## Build locally
-Open the repository in Android Studio with JDK 17 and Android SDK 35 installed, then run the `app` configuration.
+The 2,400 entries are generated challenge variations built on six reusable engines, not 2,400 separately authored games. The level number changes difficulty parameters where supported, while game boards and layouts are generated locally.
 
-## Build APK with GitHub Actions
-Every push to `main` runs the Android debug build. When the workflow succeeds, download the `PocketArcade-debug-apk` artifact from the workflow run's Artifacts section.
+## APK size target
+The release build uses R8 code shrinking and resource shrinking. GitHub Actions checks that the optimized APK is below 10 MB and fails the build if it exceeds that limit. The actual APK size is reported in the workflow log and artifact.
 
-## Roadmap
-1. Add a reusable Canvas renderer and fixed-timestep game loop.
-2. Implement Snake as the first complete engine-driven game.
-3. Add shared input, collision, scoring, and save systems.
-4. Implement IRL pass-the-phone sessions.
-5. Build the template-based game creator.
+## Build
+Open in Android Studio with JDK 17 and Android SDK 35, or push to the main branch to run the GitHub Actions release build.
 
-This is a starter prototype, not the finished Pocket Arcade catalogue.
-
-## Build configuration
-The Android module compiles both Java and Kotlin bytecode for JVM 17 to keep toolchain targets consistent.
+## Download
+Open the latest successful workflow run in Actions and download the PocketArcade-optimized-apk artifact.
