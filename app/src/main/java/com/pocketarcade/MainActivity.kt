@@ -105,7 +105,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
         game = name; variantNumber = variantFor(name); score = 0; gameOver = false; message = ""; lastStep = SystemClock.uptimeMillis()
         when (engineFor(name)) {
             "Snake" -> { snake.clear(); snake.add(Pair(7, 9)); snake.add(Pair(6, 9)); snake.add(Pair(5, 9)); direction = Pair(1,0); nextDirection = direction; food = Pair(11,7) }
-            "Pong" -> { pongX=.5f; pongY=.5f; pongVx=.26f; pongVy=.2f; paddleY=.5f; cpuPaddleY=.5f }
+            "Pong" -> { pongX=.5f; pongY=.5f; pongVx=.22f+(variantNumber%8)*.018f; pongVy=.16f+(variantNumber%7)*.018f; paddleY=.5f; cpuPaddleY=.5f }
             "Party Prompt" -> { partyPrompt=partyPrompts.random() }
             "Reaction Test" -> { reactionState=0; reactionResult=""; reactionAt=0L }
             "Memory Match" -> { memoryValues.clear(); memoryValues.addAll((0..7).flatMap { listOf(it,it) }.shuffled()); memoryOpen.clear(); memoryMatched.clear(); memoryLockUntil=0L }
@@ -116,7 +116,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
     }
     private fun spawnTile() {
         val empty = grid.indices.filter { grid[it] == 0 }
-        if (empty.isNotEmpty()) grid[empty.random()] = if (Random.nextInt(10)==0) 4 else 2
+        if (empty.isNotEmpty()) grid[empty.random()] = if (Random.nextInt(10+(variantNumber%5))==0) 4 else 2
     }
     private fun move2048(dx: Int, dy: Int) {
         if (gameOver) return
@@ -405,7 +405,7 @@ private class ArcadeView(activity: Activity) : View(activity) {
                 "Pong" -> { if(gameOver) startGame("Pong") else paddleY=(y-124f)/(h-229f) }
                 "Reaction Test" -> {
                     when(reactionState) {
-                        0 -> { reactionResult=""; reactionState=1; reactionAt=SystemClock.uptimeMillis()+Random.nextLong(1200L,3500L) }
+                        0 -> { reactionResult=""; reactionState=1; reactionAt=SystemClock.uptimeMillis()+Random.nextLong(800L+(variantNumber%8)*120L,2400L+(variantNumber%8)*220L) }
                         1 -> { reactionResult="Too early. Try again."; reactionState=0 }
                         2 -> { val ms=(SystemClock.uptimeMillis()-reactionAt).toInt(); reactionResult="Your time: "+ms+" ms"; reactionBest=if(reactionBest==0) ms else min(reactionBest,ms); reactionState=0 }
                     }
